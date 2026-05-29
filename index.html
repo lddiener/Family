@@ -1,0 +1,1520 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🌍 Familien-Urlaubsplaner</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-light: #dbeafe;
+      --primary-dark: #1d4ed8;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --gold: #f59e0b;
+      --silver: #94a3b8;
+      --bronze: #b45309;
+      --bg: #f0f4ff;
+      --card: #ffffff;
+      --text: #1e293b;
+      --text-light: #64748b;
+      --border: #e2e8f0;
+      --radius: 14px;
+      --shadow-sm: 0 2px 8px rgba(15,23,42,.06);
+      --shadow-md: 0 4px 16px rgba(15,23,42,.08);
+      --shadow-lg: 0 20px 50px rgba(15,23,42,.18);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ---- SETUP SCREEN ---- */
+    #setup-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 50%, #7c3aed 100%);
+    }
+    .setup-card {
+      background: white;
+      border-radius: 24px;
+      padding: 40px;
+      max-width: 480px;
+      width: 100%;
+      box-shadow: var(--shadow-lg);
+      animation: slideUp .4s cubic-bezier(.22,1,.36,1);
+    }
+    @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .setup-hero { font-size: 3rem; margin-bottom: 8px; }
+    .setup-card h1 { font-size: 1.8rem; font-weight: 800; margin-bottom: 6px; }
+    .setup-card > p { color: var(--text-light); margin-bottom: 28px; }
+    .setup-mode-tabs { display: flex; background: var(--bg); border-radius: 10px; padding: 4px; margin-bottom: 24px; gap: 4px; }
+    .setup-mode-btn { flex: 1; padding: 8px; border: none; background: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.9rem; color: var(--text-light); transition: all .2s; }
+    .setup-mode-btn.active { background: white; color: var(--primary); box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+
+    /* ---- APP HEADER ---- */
+    #app-header {
+      background: white;
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 200;
+      box-shadow: var(--shadow-sm);
+    }
+    .header-inner { max-width: 960px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    .app-brand { font-size: 1.2rem; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .status-pill { padding: 4px 14px; border-radius: 20px; font-size: 0.78rem; font-weight: 700; }
+    .status-collecting { background: #fef9c3; color: #854d0e; }
+    .status-voting { background: #dcfce7; color: #14532d; }
+    .status-closed { background: #ede9fe; color: #4c1d95; }
+
+    /* ---- TABS ---- */
+    .tab-bar {
+      background: white;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      padding: 0 16px;
+      overflow-x: auto;
+      max-width: 100%;
+      position: sticky;
+      top: 62px;
+      z-index: 199;
+    }
+    .tab-bar::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      padding: 13px 20px;
+      border: none;
+      background: none;
+      cursor: pointer;
+      font-size: 0.9rem;
+      color: var(--text-light);
+      border-bottom: 3px solid transparent;
+      white-space: nowrap;
+      transition: all .2s;
+      font-weight: 500;
+    }
+    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 700; }
+
+    /* ---- CONTENT ---- */
+    #app-content { max-width: 960px; margin: 0 auto; padding: 28px 20px; }
+
+    /* ---- CARDS ---- */
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 20px; }
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+      transition: transform .2s, box-shadow .2s;
+      position: relative;
+    }
+    .card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+    .card-img {
+      width: 100%;
+      height: 175px;
+      object-fit: cover;
+      display: block;
+      background: linear-gradient(135deg, #e2e8f0, #cbd5e1);
+    }
+    .card-img-placeholder {
+      width: 100%;
+      height: 175px;
+      background: linear-gradient(135deg, #dbeafe, #e0e7ff);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 3rem;
+    }
+    .card-body { padding: 16px; }
+    .card-title { font-weight: 700; font-size: 1.05rem; margin-bottom: 4px; }
+    .card-meta { color: var(--text-light); font-size: 0.83rem; }
+    .card-desc { color: var(--text-light); font-size: 0.85rem; margin-top: 6px; font-style: italic;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .card-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .chip { padding: 3px 9px; border-radius: 20px; background: var(--bg); color: var(--text-light); font-size: 0.74rem; font-weight: 600; }
+    .vote-count { margin-top: 10px; font-size: 0.85rem; color: var(--primary); font-weight: 600; }
+    .rank-badge {
+      position: absolute; top: 10px; left: 10px;
+      width: 34px; height: 34px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 0.95rem; color: white;
+      box-shadow: 0 4px 12px rgba(0,0,0,.2);
+    }
+
+    /* ---- BUTTONS ---- */
+    .btn { padding: 10px 20px; border-radius: 9px; border: none; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: all .15s; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn:active:not(:disabled) { transform: scale(.97); }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+    .btn-success { background: var(--success); color: white; }
+    .btn-success:hover:not(:disabled) { background: #15803d; }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-danger:hover:not(:disabled) { background: #b91c1c; }
+    .btn-outline { background: white; border: 1.5px solid var(--border); color: var(--text); }
+    .btn-outline:hover:not(:disabled) { background: var(--bg); }
+    .btn-sm { padding: 6px 12px; font-size: 0.82rem; }
+
+    /* ---- FORMS ---- */
+    .form-group { margin-bottom: 16px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-label { display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 6px; color: var(--text); }
+    .form-input, .form-select {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 9px;
+      font-size: 0.95rem;
+      transition: border-color .2s, box-shadow .2s;
+      font-family: inherit;
+      background: white;
+    }
+    .form-input:focus, .form-select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+    textarea.form-input { resize: vertical; }
+    .help-text { font-size: 0.8rem; color: var(--text-light); margin-top: 5px; }
+    .help-text a { color: var(--primary); }
+
+    /* ---- MODAL ---- */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(15,23,42,.55);
+      display: flex; align-items: flex-start; justify-content: center;
+      z-index: 1000; padding: 20px; overflow-y: auto;
+      animation: fadeIn .2s;
+    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .modal {
+      background: white;
+      border-radius: 20px;
+      padding: 28px;
+      max-width: 620px; width: 100%;
+      margin: auto;
+      box-shadow: var(--shadow-lg);
+      animation: slideUp .25s cubic-bezier(.22,1,.36,1);
+    }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+    .modal-title { font-size: 1.25rem; font-weight: 800; }
+    .close-btn { background: none; border: none; font-size: 1.6rem; cursor: pointer; color: var(--text-light); line-height: 1; padding: 2px 6px; border-radius: 6px; }
+    .close-btn:hover { background: var(--bg); }
+
+    /* ---- IMAGE GALLERY ---- */
+    .img-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+    .img-thumb {
+      width: 100%;
+      aspect-ratio: 4/3;
+      object-fit: cover;
+      border-radius: 8px;
+      cursor: pointer;
+      border: 3px solid transparent;
+      transition: all .15s;
+    }
+    .img-thumb:hover { border-color: var(--primary-light); }
+    .img-thumb.selected { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary); }
+
+    /* ---- MAP ---- */
+    #preview-map, #detail-map { width: 100%; height: 210px; border-radius: 10px; }
+
+    /* ---- VOTE CARDS ---- */
+    .vote-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+    .vote-card {
+      background: white;
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      border: 3px solid transparent;
+      transition: all .2s;
+      position: relative;
+    }
+    .vote-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    .vote-card.picked-gold { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(245,158,11,.18); }
+    .vote-card.picked-silver { border-color: var(--silver); box-shadow: 0 0 0 3px rgba(148,163,184,.18); }
+    .vote-card.picked-bronze { border-color: var(--bronze); box-shadow: 0 0 0 3px rgba(180,83,9,.18); }
+    .vote-card.picked-single { border-color: var(--success); box-shadow: 0 0 0 3px rgba(22,163,74,.15); }
+    .vote-card-body { padding: 14px; }
+    .vote-card-title { font-weight: 700; margin-bottom: 4px; }
+    .vote-card-meta { color: var(--text-light); font-size: 0.83rem; }
+    .vote-badge { margin-top: 8px; font-size: 0.82rem; color: var(--primary); font-weight: 700; }
+    .pick-buttons { display: flex; gap: 6px; padding: 0 14px 14px; }
+    .pick-btn {
+      flex: 1; padding: 7px 4px; border-radius: 8px; border: 1.5px solid var(--border);
+      background: white; cursor: pointer; font-weight: 700; font-size: 0.78rem;
+      transition: all .15s; color: var(--text-light);
+    }
+    .pick-btn:hover { background: var(--bg); }
+    .pick-btn.active.gold { background: var(--gold); color: white; border-color: var(--gold); }
+    .pick-btn.active.silver { background: var(--silver); color: white; border-color: var(--silver); }
+    .pick-btn.active.bronze { background: var(--bronze); color: white; border-color: var(--bronze); }
+    .pick-medal {
+      position: absolute; top: 10px; right: 10px;
+      width: 32px; height: 32px; border-radius: 50%; display: flex;
+      align-items: center; justify-content: center; font-size: 1rem;
+      box-shadow: 0 4px 12px rgba(0,0,0,.2); color: white; font-weight: 800;
+    }
+    .pick-medal.gold { background: var(--gold); }
+    .pick-medal.silver { background: var(--silver); }
+    .pick-medal.bronze { background: var(--bronze); }
+
+    /* ---- RESULTS ---- */
+    .results-wrap { max-width: 700px; }
+    .winner-banner {
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      color: white;
+      border-radius: var(--radius);
+      padding: 28px;
+      text-align: center;
+      margin-bottom: 28px;
+      position: relative;
+      overflow: hidden;
+    }
+    .winner-banner h2 { font-size: 1.6rem; margin-bottom: 4px; }
+    .result-row { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+    .result-label { min-width: 160px; font-weight: 600; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-track { flex: 1; background: var(--border); border-radius: 10px; height: 30px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 10px; background: var(--primary); display: flex; align-items: center; padding-left: 10px; color: white; font-size: 0.82rem; font-weight: 700; transition: width 1.2s cubic-bezier(.22,1,.36,1); min-width: 30px; }
+    .bar-fill.gold { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+    .bar-num { min-width: 28px; text-align: right; font-weight: 800; }
+    .voter-list { margin-top: 22px; }
+    .voter-row { font-size: 0.88rem; margin-bottom: 6px; }
+
+    /* ---- ADMIN ---- */
+    .admin-section {
+      background: white;
+      border-radius: var(--radius);
+      padding: 22px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .admin-section h3 { font-size: 1rem; font-weight: 700; margin-bottom: 14px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    .suggestion-admin-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 0; border-bottom: 1px solid var(--border); gap: 10px;
+    }
+    .suggestion-admin-row:last-child { border-bottom: none; }
+    .toggle-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+    .toggle-row label { font-weight: 600; font-size: 0.9rem; cursor: pointer; }
+
+    /* ---- EMPTY STATES ---- */
+    .empty { text-align: center; padding: 60px 20px; color: var(--text-light); }
+    .empty-emoji { font-size: 3.5rem; margin-bottom: 14px; }
+    .empty h3 { font-size: 1.1rem; margin-bottom: 6px; }
+
+    /* ---- SKELETON ---- */
+    .skeleton { background: linear-gradient(90deg, #e2e8f0 0%, #f1f5f9 50%, #e2e8f0 100%);
+      background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: 8px; }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+    /* ---- SPINNER ---- */
+    .spinner { display: inline-block; width: 22px; height: 22px; border: 3px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin .7s linear infinite; vertical-align: middle; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---- TOAST ---- */
+    #toast {
+      position: fixed; bottom: 24px; left: 50%;
+      transform: translateX(-50%) translateY(120px);
+      background: #0f172a; color: white;
+      padding: 11px 22px; border-radius: 10px;
+      font-size: 0.9rem; z-index: 3000;
+      transition: transform .3s cubic-bezier(.22,1,.36,1);
+      max-width: calc(100vw - 40px); text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,.3);
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* ---- SYNC BAR ---- */
+    .sync-bar { font-size: 0.78rem; color: var(--text-light); display: flex; align-items: center; gap: 8px; }
+
+    /* ---- CONFETTI ---- */
+    .confetti { position: fixed; top: -10px; pointer-events: none; z-index: 5000; font-size: 1.4rem; animation: fall linear forwards; }
+    @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+
+    @media (max-width: 600px) {
+      .setup-card { padding: 24px; }
+      .modal { padding: 20px; border-radius: 16px; }
+      .img-grid { grid-template-columns: repeat(2, 1fr); }
+      #app-content { padding: 20px 14px; }
+      .result-label { min-width: 110px; font-size: 0.82rem; }
+      .form-row { grid-template-columns: 1fr; }
+      .tab-bar { top: 56px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ============ SETUP SCREEN ============ -->
+<div id="setup-screen">
+  <div class="setup-card">
+    <div class="setup-hero">✈️</div>
+    <h1>Familienurlaub Planer</h1>
+    <p>Vorschläge sammeln, Bilder entdecken und gemeinsam abstimmen!</p>
+
+    <div class="setup-mode-tabs">
+      <button class="setup-mode-btn active" onclick="setupMode('new')" id="sm-new">Neues Spiel</button>
+      <button class="setup-mode-btn" onclick="setupMode('join')" id="sm-join">Beitreten</button>
+    </div>
+
+    <!-- New Game -->
+    <div id="setup-new">
+      <div class="form-group">
+        <label class="form-label">JSONBin.io API Key</label>
+        <input class="form-input" type="text" id="setup-apikey" placeholder="$2a$10$..." />
+        <p class="help-text">Kostenlos unter <a href="https://jsonbin.io" target="_blank">jsonbin.io</a> → Anmelden → Account → API Keys</p>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Admin-Passwort festlegen</label>
+        <input class="form-input" type="password" id="setup-pw" placeholder="Nur du kennst das Passwort" />
+      </div>
+      <button class="btn btn-primary" style="width:100%" onclick="createGame()">🚀 Spiel starten</button>
+    </div>
+
+    <!-- Join -->
+    <div id="setup-join" style="display:none">
+      <div class="form-group">
+        <label class="form-label">Beitrittscode</label>
+        <input class="form-input" type="text" id="setup-joincode" placeholder="Code oder Link vom Organiser..." />
+        <p class="help-text">Tipp: Wenn du den Link aus dem Admin-Bereich öffnest, geht's noch schneller.</p>
+      </div>
+      <button class="btn btn-primary" style="width:100%" onclick="joinGame()">👋 Beitreten</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MAIN APP ============ -->
+<div id="app" style="display:none">
+
+  <div id="app-header">
+    <div class="header-inner">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span class="app-brand">🌍 Familienurlaub</span>
+        <span id="status-pill" class="status-pill status-collecting">✏️ Vorschläge sammeln</span>
+      </div>
+      <div class="sync-bar">
+        <span id="sync-msg"></span>
+        <button class="btn btn-outline btn-sm" onclick="refreshData()">↻ Laden</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-bar">
+    <button class="tab-btn active" id="t-suggestions" onclick="goTab('suggestions')">🗺️ Vorschläge</button>
+    <button class="tab-btn" id="t-voting" onclick="goTab('voting')">🗳️ Abstimmung</button>
+    <button class="tab-btn" id="t-results" onclick="goTab('results')">📊 Ergebnis</button>
+    <button class="tab-btn" id="t-admin" onclick="goTab('admin')">⚙️ Admin</button>
+  </div>
+
+  <div id="app-content">
+
+    <!-- SUGGESTIONS TAB -->
+    <div id="tab-suggestions">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;gap:10px;flex-wrap:wrap">
+        <h2 style="font-size:1.25rem;font-weight:800">Reisevorschläge <span id="sug-count" style="color:var(--text-light);font-weight:500;font-size:.95rem"></span></h2>
+        <button class="btn btn-primary" id="add-btn" onclick="openAddModal()">+ Vorschlag</button>
+      </div>
+      <div id="sug-grid" class="grid"></div>
+      <div id="sug-empty" class="empty" style="display:none">
+        <div class="empty-emoji">✈️</div>
+        <h3>Noch keine Vorschläge</h3>
+        <p>Füge das erste Reiseziel hinzu!</p>
+      </div>
+    </div>
+
+    <!-- VOTING TAB -->
+    <div id="tab-voting" style="display:none">
+      <div id="v-not-started" class="empty">
+        <div class="empty-emoji">⏳</div>
+        <h3>Abstimmung noch nicht gestartet</h3>
+        <p>Der Admin startet die Abstimmung sobald alle Vorschläge da sind.</p>
+      </div>
+      <div id="v-active" style="display:none">
+        <div style="background:white;border-radius:var(--radius);padding:18px;margin-bottom:20px;box-shadow:var(--shadow-sm)">
+          <p style="font-weight:700;margin-bottom:10px">Wer bist du?</p>
+          <input class="form-input" id="voter-name" placeholder="Dein Name..." style="max-width:280px" oninput="onVoterNameChange()"/>
+          <p id="vote-instruction" class="help-text" style="margin-top:6px"></p>
+        </div>
+        <div id="vote-grid" class="vote-grid"></div>
+      </div>
+      <div id="v-closed" class="empty" style="display:none">
+        <div class="empty-emoji">🔒</div>
+        <h3>Abstimmung beendet</h3>
+        <p>Schau dir das Ergebnis an!</p>
+      </div>
+    </div>
+
+    <!-- RESULTS TAB -->
+    <div id="tab-results" style="display:none">
+      <div id="r-locked" class="empty">
+        <div class="empty-emoji">🔒</div>
+        <h3>Noch nicht verfügbar</h3>
+        <p>Die Ergebnisse sind sichtbar wenn der Admin die Abstimmung beendet.</p>
+      </div>
+      <div id="r-content" class="results-wrap" style="display:none">
+        <div class="winner-banner">
+          <div style="font-size:2.5rem;margin-bottom:8px">🏆</div>
+          <h2 id="winner-name"></h2>
+          <p id="winner-sub" style="opacity:.85;margin-top:4px"></p>
+        </div>
+        <div id="results-bars"></div>
+        <div id="results-voters" class="voter-list"></div>
+      </div>
+    </div>
+
+    <!-- ADMIN TAB -->
+    <div id="tab-admin" style="display:none">
+      <div id="admin-locked">
+        <div class="admin-section" style="max-width:400px">
+          <h3>🔒 Admin-Login</h3>
+          <div class="form-group">
+            <label class="form-label">Passwort</label>
+            <input class="form-input" type="password" id="admin-pw-input" placeholder="Admin-Passwort..." onkeydown="if(event.key==='Enter')adminLogin()"/>
+          </div>
+          <button class="btn btn-primary" onclick="adminLogin()">Einloggen</button>
+        </div>
+      </div>
+      <div id="admin-panel" style="display:none">
+        <div class="admin-section">
+          <h3>🎮 Spielsteuerung</h3>
+          <div class="btn-row">
+            <button class="btn btn-success" id="btn-start" onclick="adminStart()">▶ Abstimmung starten</button>
+            <button class="btn btn-danger" id="btn-end" onclick="adminEnd()">⏹ Abstimmung beenden</button>
+            <button class="btn btn-outline" onclick="adminReset()">🔄 Zurücksetzen</button>
+            <button class="btn btn-outline" onclick="adminBackfillImages()">🖼️ Fehlende Bilder nachladen</button>
+          </div>
+        </div>
+        <div class="admin-section">
+          <h3>⚙️ Abstimmungs-Modus</h3>
+          <div class="toggle-row">
+            <input type="radio" name="vmode" id="vm-single" value="single" onchange="adminSetMode('single')"/>
+            <label for="vm-single">Eine Stimme pro Person</label>
+          </div>
+          <div class="toggle-row">
+            <input type="radio" name="vmode" id="vm-top3" value="top3" onchange="adminSetMode('top3')"/>
+            <label for="vm-top3">Top 3 (🥇 3 Punkte · 🥈 2 · 🥉 1)</label>
+          </div>
+          <p class="help-text">Während die Abstimmung läuft kann der Modus nicht mehr geändert werden.</p>
+        </div>
+        <div class="admin-section">
+          <h3>🔗 Teilen</h3>
+          <p style="color:var(--text-light);font-size:0.88rem;margin-bottom:12px">Teile diesen Link oder Code mit deiner Familie:</p>
+          <div style="display:flex;gap:8px;margin-bottom:10px">
+            <input class="form-input" id="link-display" readonly style="font-size:0.82rem;background:var(--bg)"/>
+            <button class="btn btn-outline" onclick="copyLink()">Link</button>
+          </div>
+          <div style="display:flex;gap:8px">
+            <input class="form-input" id="code-display" readonly style="font-family:monospace;font-size:0.78rem;background:var(--bg)"/>
+            <button class="btn btn-outline" onclick="copyCode()">Code</button>
+          </div>
+        </div>
+        <div class="admin-section">
+          <h3>🗑️ Vorschläge verwalten</h3>
+          <div id="admin-sug-list"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ============ ADD MODAL ============ -->
+<div id="add-modal" class="modal-overlay" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">✈️ Vorschlag hinzufügen</span>
+      <button class="close-btn" onclick="closeAddModal()">×</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Dein Name</label>
+      <input class="form-input" id="add-name" placeholder="z.B. Lukas" oninput="checkAddForm()" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">Reiseziel</label>
+      <div style="display:flex;gap:8px">
+        <input class="form-input" id="add-dest" placeholder="z.B. Mallorca, Spanien" oninput="checkAddForm();scheduleAutoSearch()" onkeydown="if(event.key==='Enter')searchDest()" />
+        <button class="btn btn-primary" onclick="searchDest()" id="search-btn">🔍 Karte &amp; Bilder</button>
+      </div>
+      <p class="help-text">Suche lädt Karte und Bilder – du kannst auch ohne Suche speichern.</p>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Reisezeitraum <span style="font-weight:400;color:var(--text-light)">(optional)</span></label>
+        <input class="form-input" type="text" id="add-period" placeholder="z.B. Juli 2026 oder 12.07.–19.07." />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Budget/Person <span style="font-weight:400;color:var(--text-light)">(optional)</span></label>
+        <input class="form-input" type="text" id="add-budget" placeholder="z.B. 800 €" />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Beschreibung <span style="font-weight:400;color:var(--text-light)">(optional)</span></label>
+      <textarea class="form-input" id="add-desc" rows="2" placeholder="Warum soll es dieses Ziel sein?"></textarea>
+    </div>
+
+    <div id="dest-result" style="display:none">
+      <div class="form-group">
+        <label class="form-label">📍 Karte</label>
+        <div id="preview-map"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">🖼️ Bilder auswählen <span style="font-weight:400;color:var(--text-light)">(klick = wählen)</span></label>
+        <div id="img-loading" style="text-align:center;padding:20px;display:none"><span class="spinner"></span><p style="margin-top:8px;color:var(--text-light);font-size:0.88rem">Bilder werden geladen…</p></div>
+        <div id="img-grid-modal" class="img-grid"></div>
+        <p id="no-imgs" style="color:var(--text-light);font-size:0.85rem;display:none">Keine passenden Bilder gefunden. Tipp: Probier eine andere Schreibweise oder einen konkreteren Ort (z.B. "Palma de Mallorca" statt "Mallorca").</p>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px">
+      <button class="btn btn-outline" onclick="closeAddModal()">Abbrechen</button>
+      <button class="btn btn-primary" id="save-btn" onclick="saveSuggestion()">💾 Speichern</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ DETAIL MODAL ============ -->
+<div id="detail-modal" class="modal-overlay" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="detail-title"></span>
+      <button class="close-btn" onclick="closeDetail()">×</button>
+    </div>
+    <div id="detail-body"></div>
+  </div>
+</div>
+
+<!-- ============ TOAST ============ -->
+<div id="toast"></div>
+
+<script>
+'use strict';
+
+// ============================
+// STATE
+// ============================
+const S = {
+  apiKey: '', binId: '',
+  data: null,
+  adminIn: false,
+  pMap: null, dMap: null,
+  foundImgs: [],
+  selImgs: new Set(),
+  geocode: null,
+  pollHandle: null,
+  pollMs: 30000,
+  lastConfettiStatus: null
+};
+
+const DEFAULT_DATA = () => ({
+  status: 'collecting',
+  votingMode: 'single',
+  adminHash: '',
+  suggestions: [],
+  votes: []
+});
+
+// ============================
+// BOOT
+// ============================
+window.addEventListener('load', () => {
+  // URL-Parameter prüfen (?join=CODE)
+  const params = new URLSearchParams(location.search);
+  const urlCode = params.get('join');
+  if (urlCode) {
+    setupMode('join');
+    document.getElementById('setup-joincode').value = urlCode;
+    // Auto-Join nach kurzer Wartezeit
+    setTimeout(() => joinGame(), 200);
+    return;
+  }
+
+  const saved = localStorage.getItem('fvp_v1');
+  if (saved) {
+    try {
+      const { a, b } = JSON.parse(saved);
+      S.apiKey = a; S.binId = b;
+      showApp();
+    } catch(e) { localStorage.removeItem('fvp_v1'); }
+  }
+});
+
+// ============================
+// SETUP
+// ============================
+function setupMode(m) {
+  document.getElementById('setup-new').style.display = m==='new' ? 'block' : 'none';
+  document.getElementById('setup-join').style.display = m==='join' ? 'block' : 'none';
+  document.getElementById('sm-new').className = 'setup-mode-btn' + (m==='new' ? ' active' : '');
+  document.getElementById('sm-join').className = 'setup-mode-btn' + (m==='join' ? ' active' : '');
+}
+
+async function sha256(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+async function createGame() {
+  const key = document.getElementById('setup-apikey').value.trim();
+  const pw  = document.getElementById('setup-pw').value.trim();
+  if (!key) return toast('Bitte API Key eingeben');
+  if (!pw)  return toast('Bitte Admin-Passwort festlegen');
+
+  toast('Erstelle Spiel…');
+  try {
+    const hash = await sha256(pw);
+    const rec = { ...DEFAULT_DATA(), adminHash: hash };
+    const r = await fetch('https://api.jsonbin.io/v3/b', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json', 'X-Master-Key':key, 'X-Bin-Name':'Familienurlaub' },
+      body: JSON.stringify(rec)
+    });
+    if (!r.ok) throw new Error('API Key ungültig oder Netzwerkfehler (Status '+r.status+')');
+    const j = await r.json();
+    S.apiKey = key; S.binId = j.metadata.id; S.data = rec;
+    localStorage.setItem('fvp_v1', JSON.stringify({ a:key, b:S.binId }));
+    showApp();
+    toast('✅ Spiel erstellt!');
+  } catch(e) { toast('Fehler: ' + e.message); }
+}
+
+function joinGame() {
+  let code = document.getElementById('setup-joincode').value.trim();
+  if (!code) return toast('Bitte Beitrittscode eingeben');
+
+  // Falls Link → Code extrahieren
+  if (code.includes('join=')) {
+    try { code = new URL(code).searchParams.get('join') || code; } catch(e) {}
+  }
+
+  try {
+    const dec = atob(code);
+    const idx = dec.indexOf(':');
+    if (idx < 1) throw new Error();
+    S.apiKey = dec.slice(0, idx);
+    S.binId  = dec.slice(idx + 1);
+    localStorage.setItem('fvp_v1', JSON.stringify({ a:S.apiKey, b:S.binId }));
+    // URL aufräumen
+    history.replaceState(null, '', location.pathname);
+    showApp();
+  } catch(e) { toast('Ungültiger Beitrittscode'); }
+}
+
+// ============================
+// CORE
+// ============================
+function showApp() {
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+
+  // Voter-Name aus LocalStorage wiederherstellen
+  const savedName = localStorage.getItem('fvp_name');
+  if (savedName) document.getElementById('voter-name').value = savedName;
+
+  refreshData();
+  schedulePoll();
+}
+
+function schedulePoll() {
+  if (S.pollHandle) clearInterval(S.pollHandle);
+  // Adaptiv: Während Voting 12s, sonst 30s
+  const newMs = (S.data && S.data.status === 'voting') ? 12000 : 30000;
+  S.pollMs = newMs;
+  S.pollHandle = setInterval(refreshData, newMs);
+}
+
+async function refreshData() {
+  setSyncMsg('↺ Lädt…');
+  try {
+    const r = await fetch(`https://api.jsonbin.io/v3/b/${S.binId}/latest`, {
+      headers:{ 'X-Master-Key': S.apiKey }
+    });
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    S.data = j.record;
+    // Defaults & Migration
+    if (!S.data.votes) S.data.votes = [];
+    if (!S.data.suggestions) S.data.suggestions = [];
+    if (!S.data.votingMode) S.data.votingMode = 'single';
+    render();
+    setSyncMsg('✓ Aktuell');
+
+    // Adaptives Polling-Intervall ggf. anpassen
+    const wantMs = S.data.status === 'voting' ? 12000 : 30000;
+    if (wantMs !== S.pollMs) schedulePoll();
+
+    // Konfetti beim Übergang zu closed
+    if (S.lastConfettiStatus && S.lastConfettiStatus !== 'closed' && S.data.status === 'closed') {
+      launchConfetti();
+    }
+    S.lastConfettiStatus = S.data.status;
+  } catch(e) {
+    setSyncMsg('⚠ Fehler – bitte Laden klicken');
+  }
+}
+
+async function pushData() {
+  const r = await fetch(`https://api.jsonbin.io/v3/b/${S.binId}`, {
+    method:'PUT',
+    headers:{ 'Content-Type':'application/json', 'X-Master-Key': S.apiKey },
+    body: JSON.stringify(S.data)
+  });
+  if (!r.ok) throw new Error('Speichern fehlgeschlagen ('+r.status+')');
+}
+
+function setSyncMsg(m) { document.getElementById('sync-msg').textContent = m; }
+
+// ============================
+// SCORING – Top-3 oder Single
+// ============================
+function computeScore(sid) {
+  const { votes, votingMode } = S.data;
+  if (votingMode === 'top3') {
+    let pts = 0;
+    votes.forEach(v => {
+      if (!v.picks) return;
+      if (v.picks.gold === sid) pts += 3;
+      if (v.picks.silver === sid) pts += 2;
+      if (v.picks.bronze === sid) pts += 1;
+    });
+    return pts;
+  }
+  return votes.filter(v => v.sid === sid).length;
+}
+
+function myVote(name) {
+  if (!name) return null;
+  const n = name.toLowerCase();
+  return S.data.votes.find(v => (v.name||'').toLowerCase() === n) || null;
+}
+
+// ============================
+// RENDER
+// ============================
+function render() {
+  const { status, suggestions } = S.data;
+
+  // Status pill
+  const pill = document.getElementById('status-pill');
+  pill.className = 'status-pill';
+  if (status==='collecting') { pill.classList.add('status-collecting'); pill.textContent='✏️ Vorschläge sammeln'; }
+  else if (status==='voting')    { pill.classList.add('status-voting');    pill.textContent='🗳️ Abstimmung läuft'; }
+  else if (status==='closed')    { pill.classList.add('status-closed');    pill.textContent='🔒 Abgeschlossen'; }
+
+  document.getElementById('add-btn').style.display = status==='collecting' ? '' : 'none';
+
+  // Anzahl Vorschläge
+  const cnt = suggestions.length;
+  document.getElementById('sug-count').textContent = cnt ? `(${cnt})` : '';
+
+  renderSuggestions();
+  renderVoting();
+  renderResults();
+  if (S.adminIn) renderAdmin();
+}
+
+// ---- Suggestions ----
+function renderSuggestions() {
+  const { suggestions, status } = S.data;
+  const grid = document.getElementById('sug-grid');
+  const empty = document.getElementById('sug-empty');
+  if (!suggestions.length) { grid.innerHTML=''; empty.style.display='block'; return; }
+  empty.style.display='none';
+
+  // Ranking nach Status & Score
+  const showScore = status !== 'collecting';
+  const list = showScore
+    ? [...suggestions].map(s => ({ s, sc: computeScore(s.id) })).sort((a,b)=>b.sc-a.sc)
+    : suggestions.map(s => ({ s, sc: 0 }));
+
+  grid.innerHTML = list.map(({s, sc}, i) => {
+    const imgHTML = (s.imgs && s.imgs.length)
+      ? `<img class="card-img" src="${esc(s.imgs[0])}" alt="${esc(s.name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
+        + `<div class="card-img-placeholder" style="display:none">✈️</div>`
+      : `<div class="card-img-placeholder">✈️</div>`;
+    const chips = [];
+    if (s.period) chips.push(`📅 ${esc(s.period)}`);
+    if (s.budget) chips.push(`💶 ${esc(s.budget)}`);
+    const chipHTML = chips.length ? `<div class="card-chips">${chips.map(c=>`<span class="chip">${c}</span>`).join('')}</div>` : '';
+    const rankHTML = (showScore && i < 3 && sc > 0)
+      ? `<div class="rank-badge" style="background:${['#f59e0b','#94a3b8','#b45309'][i]}">${['🥇','🥈','🥉'][i]}</div>` : '';
+    const scoreLabel = S.data.votingMode === 'top3' ? `${sc} Punkt${sc!==1?'e':''}` : `${sc} Stimme${sc!==1?'n':''}`;
+    return `<div class="card" onclick="openDetail('${s.id}')">
+      ${rankHTML}
+      ${imgHTML}
+      <div class="card-body">
+        <div class="card-title">${esc(s.name)}</div>
+        <div class="card-meta">Von ${esc(s.addedBy)}</div>
+        ${s.desc ? `<div class="card-desc">"${esc(s.desc)}"</div>` : ''}
+        ${chipHTML}
+        ${showScore ? `<div class="vote-count">🗳️ ${scoreLabel}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ---- Voting ----
+function renderVoting() {
+  const { status, suggestions, votingMode } = S.data;
+  show('v-not-started', status==='collecting');
+  show('v-active',      status==='voting');
+  show('v-closed',      status==='closed');
+  if (status!=='voting') return;
+
+  const myName = document.getElementById('voter-name').value.trim();
+  const mv = myVote(myName);
+
+  document.getElementById('vote-instruction').textContent = votingMode === 'top3'
+    ? 'Vergib 🥇 (3 Pkt), 🥈 (2 Pkt) und 🥉 (1 Pkt). Du kannst deine Auswahl ändern.'
+    : 'Klick auf dein Wunschziel. Du kannst deine Stimme noch ändern.';
+
+  document.getElementById('vote-grid').innerHTML = suggestions.map(s => {
+    const sc = computeScore(s.id);
+    const imgHTML = (s.imgs && s.imgs.length)
+      ? `<img src="${esc(s.imgs[0])}" style="width:100%;height:150px;object-fit:cover;display:block" alt="${esc(s.name)}" loading="lazy" onerror="this.style.display='none'">`
+      : `<div style="width:100%;height:150px;background:linear-gradient(135deg,#dbeafe,#e0e7ff);display:flex;align-items:center;justify-content:center;font-size:2.5rem">✈️</div>`;
+    const scoreLabel = votingMode === 'top3' ? `${sc} Punkt${sc!==1?'e':''}` : `${sc} Stimme${sc!==1?'n':''}`;
+
+    if (votingMode === 'top3') {
+      const myPick = mv?.picks || {};
+      const medal = myPick.gold === s.id ? 'gold' : myPick.silver === s.id ? 'silver' : myPick.bronze === s.id ? 'bronze' : null;
+      const medalEmoji = medal === 'gold' ? '🥇' : medal === 'silver' ? '🥈' : medal === 'bronze' ? '🥉' : '';
+      return `<div class="vote-card${medal?' picked-'+medal:''}">
+        ${imgHTML}
+        ${medal ? `<div class="pick-medal ${medal}">${medalEmoji}</div>` : ''}
+        <div class="vote-card-body">
+          <div class="vote-card-title">${esc(s.name)}</div>
+          <div class="vote-card-meta">Von ${esc(s.addedBy)}</div>
+          <div class="vote-badge">${scoreLabel}</div>
+        </div>
+        <div class="pick-buttons">
+          <button class="pick-btn ${myPick.gold===s.id?'active gold':''}" onclick="castTop3('${s.id}','gold')">🥇 3</button>
+          <button class="pick-btn ${myPick.silver===s.id?'active silver':''}" onclick="castTop3('${s.id}','silver')">🥈 2</button>
+          <button class="pick-btn ${myPick.bronze===s.id?'active bronze':''}" onclick="castTop3('${s.id}','bronze')">🥉 1</button>
+        </div>
+      </div>`;
+    } else {
+      const isMine = mv && mv.sid === s.id;
+      return `<div class="vote-card${isMine?' picked-single':''}" onclick="castVote('${s.id}')">
+        ${imgHTML}
+        <div class="vote-card-body">
+          <div class="vote-card-title">${esc(s.name)}</div>
+          <div class="vote-card-meta">Von ${esc(s.addedBy)}</div>
+          <div class="vote-badge">${isMine?'✅ Meine Stimme':'🗳️'} ${scoreLabel}</div>
+        </div>
+      </div>`;
+    }
+  }).join('');
+}
+
+// ---- Results ----
+function renderResults() {
+  const { status, suggestions, votes, votingMode } = S.data;
+  const visible = status==='closed' || S.adminIn;
+  show('r-locked',  !visible);
+  show('r-content', visible);
+  if (!visible || !suggestions.length) return;
+
+  const ranked = [...suggestions].map(s => ({ ...s, sc: computeScore(s.id) }))
+    .sort((a,b) => b.sc - a.sc);
+  const max = Math.max(...ranked.map(s => s.sc), 1);
+  const top = ranked[0];
+  const unit = votingMode === 'top3' ? 'Punkt' : 'Stimme';
+  const unitPl = votingMode === 'top3' ? 'Punkte' : 'Stimmen';
+
+  document.getElementById('winner-name').textContent = top.name;
+  document.getElementById('winner-sub').textContent = top.sc + ' ' + (top.sc === 1 ? unit : unitPl);
+
+  document.getElementById('results-bars').innerHTML = ranked.map((s,i)=>`
+    <div class="result-row">
+      <div class="result-label" title="${esc(s.name)}">${i<3&&s.sc>0?['🥇','🥈','🥉'][i]+' ':''}${esc(s.name)}</div>
+      <div class="bar-track">
+        <div class="bar-fill${i===0?' gold':''}" style="width:${Math.max(s.sc/max*100,0)}%">
+          ${s.sc>0?s.sc+' '+(s.sc===1?unit:unitPl):''}
+        </div>
+      </div>
+      <div class="bar-num">${s.sc}</div>
+    </div>`).join('');
+
+  // Wer-hat-wie-abgestimmt
+  let voterHTML = '';
+  if (votingMode === 'top3') {
+    const rows = votes.filter(v => v.picks).map(v => {
+      const parts = [];
+      const find = id => suggestions.find(s => s.id === id);
+      if (v.picks.gold) parts.push(`🥇 ${esc(find(v.picks.gold)?.name||'?')}`);
+      if (v.picks.silver) parts.push(`🥈 ${esc(find(v.picks.silver)?.name||'?')}`);
+      if (v.picks.bronze) parts.push(`🥉 ${esc(find(v.picks.bronze)?.name||'?')}`);
+      return `<div class="voter-row"><strong>${esc(v.name)}:</strong> ${parts.join(' · ')}</div>`;
+    });
+    if (rows.length) voterHTML = '<h3 style="margin-bottom:10px;font-size:.95rem">Wer hat wie abgestimmt?</h3>' + rows.join('');
+  } else {
+    const rows = ranked.filter(s => s.sc > 0).map(s => {
+      const names = votes.filter(v => v.sid === s.id).map(v => v.name).join(', ');
+      return `<div class="voter-row"><strong>${esc(s.name)}:</strong> ${esc(names)}</div>`;
+    });
+    if (rows.length) voterHTML = '<h3 style="margin-bottom:10px;font-size:.95rem">Wer hat wie abgestimmt?</h3>' + rows.join('');
+  }
+  document.getElementById('results-voters').innerHTML = voterHTML;
+}
+
+// ---- Admin ----
+function renderAdmin() {
+  show('admin-locked', !S.adminIn);
+  show('admin-panel',   S.adminIn);
+  if (!S.adminIn) return;
+
+  const { status, suggestions, votes, votingMode } = S.data;
+  document.getElementById('btn-start').disabled = status!=='collecting';
+  document.getElementById('btn-end').disabled   = status!=='voting';
+
+  const code = btoa(S.apiKey+':'+S.binId);
+  document.getElementById('code-display').value = code;
+  document.getElementById('link-display').value = location.origin + location.pathname + '?join=' + code;
+
+  // Voting Mode Radios
+  document.getElementById('vm-single').checked = votingMode === 'single';
+  document.getElementById('vm-top3').checked = votingMode === 'top3';
+  document.getElementById('vm-single').disabled = status !== 'collecting';
+  document.getElementById('vm-top3').disabled = status !== 'collecting';
+
+  document.getElementById('admin-sug-list').innerHTML = suggestions.length
+    ? suggestions.map(s=>{
+        const sc = computeScore(s.id);
+        const unit = votingMode === 'top3' ? (sc===1?'Punkt':'Punkte') : (sc===1?'Stimme':'Stimmen');
+        return `<div class="suggestion-admin-row">
+          <div style="min-width:0;flex:1"><strong>${esc(s.name)}</strong><div style="color:var(--text-light);font-size:.82rem">von ${esc(s.addedBy)} · ${sc} ${unit}</div></div>
+          <button class="btn btn-danger btn-sm" onclick="adminDel('${s.id}')">🗑</button>
+        </div>`;
+      }).join('')
+    : '<p style="color:var(--text-light);font-size:.9rem">Keine Vorschläge vorhanden.</p>';
+}
+
+// ============================
+// ADD SUGGESTION
+// ============================
+function openAddModal() {
+  reset('dest-result');
+  reset('img-grid-modal');
+  reset('no-imgs');
+  ['add-name','add-dest','add-desc','add-period','add-budget'].forEach(id => document.getElementById(id).value = '');
+  // Name vorbelegen, wenn schon mal etwas eingegeben wurde
+  const savedName = localStorage.getItem('fvp_name');
+  if (savedName) document.getElementById('add-name').value = savedName;
+  document.getElementById('save-btn').disabled = true;
+  document.getElementById('search-btn').disabled = false;
+  S.foundImgs = []; S.selImgs.clear(); S.geocode = null;
+  document.getElementById('add-modal').style.display = 'flex';
+  setTimeout(() => document.getElementById('add-dest').focus(), 50);
+  checkAddForm();
+}
+
+function checkAddForm() {
+  const name = document.getElementById('add-name').value.trim();
+  const dest = document.getElementById('add-dest').value.trim();
+  document.getElementById('save-btn').disabled = !(name && dest);
+}
+function closeAddModal() {
+  document.getElementById('add-modal').style.display = 'none';
+  if (S.pMap) { S.pMap.remove(); S.pMap = null; }
+}
+
+function tFetch(url, ms=7000) {
+  const timeout = new Promise((_, rej) =>
+    setTimeout(() => rej(new Error('timeout')), ms)
+  );
+  const ctrl = new AbortController();
+  setTimeout(() => ctrl.abort(), ms + 100);
+  return Promise.race([fetch(url, { signal: ctrl.signal }), timeout]);
+}
+
+async function geocodePlace(q) {
+  try {
+    const r = await tFetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=1&accept-language=de`).then(r=>r.json());
+    return (r && r.length) ? { lat: parseFloat(r[0].lat), lng: parseFloat(r[0].lon), display: r[0].display_name } : null;
+  } catch(e) { return null; }
+}
+
+// ROBUSTE Bilder-Suche (3 Quellen parallel):
+// 1. Wikimedia Commons Direktsuche (Hauptquelle – riesige Reisebibliothek)
+// 2. Wikipedia opensearch + pageimages → Hauptbild des Artikels
+// 3. Wikipedia article images mit Filterung
+// Konservativ: nur die offensichtlich unbrauchbaren Meta-Bilder rausfiltern
+const BAD_IMG = /flag[_ -]?of|coat[_ -]?of[_ -]?arms|seal[_ -]?of|stub[_ -]?icon|wikipedia-logo|commons-logo|wiktionary|wikisource|wikiquote|wikidata|disambig|locator_map|location_map|location[_ -]?dot|red_pog|blue_pog|small_flag|cscr-|scale_of_justice|symbol_(question|info|support|oppose|delete|keep)/i;
+
+function imgUrlOk(url) {
+  if (!url) return false;
+  // Zu kleine Thumbs raus (z.B. 20px-, 50px-)
+  if (/\/(\d{1,2})px-/.test(url)) return false;
+  if (/\/(1\d\d|200)px-/.test(url)) return false;
+  if (/\.svg(?:\/|$)/i.test(url) && !/\.svg\.png/i.test(url)) return false;
+  return true;
+}
+
+async function loadDestinationImages(q) {
+  const found = new Map(); // url → score (höher = besser)
+  const add = (url, score) => {
+    if (!imgUrlOk(url)) return;
+    if (!found.has(url) || found.get(url) < score) found.set(url, score);
+  };
+
+  // --- QUELLE 1: Wikimedia Commons Direktsuche ---
+  // Sehr zuverlässig: durchsucht alle freien Bilder auf Commons
+  const commonsP = (async () => {
+    try {
+      const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(q)}&gsrlimit=25&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=800&format=json&origin=*`;
+      const data = await tFetch(url, 8000).then(r => r.json());
+      if (!data.query?.pages) return;
+      Object.values(data.query.pages).forEach(p => {
+        if (BAD_IMG.test(p.title || '')) return;
+        const ii = p.imageinfo?.[0];
+        if (!ii) return;
+        if (!/^image\/(jpeg|png|webp)/i.test(ii.mime || '')) return;
+        // Mindestgröße
+        if (ii.width && ii.width < 600) return;
+        // Aspect-Ratio: extreme Formate (Karten, Banner) raus
+        if (ii.width && ii.height) {
+          const r = ii.width / ii.height;
+          if (r < 0.55 || r > 2.5) return;
+        }
+        add(ii.thumburl || ii.url, 8);
+      });
+    } catch(e) {}
+  })();
+
+  // --- QUELLE 2: Wikipedia opensearch + pageimages ---
+  // Findet den korrekten Artikel und das Hauptbild
+  const wikiP = (async () => {
+    for (const lang of ['de', 'en']) {
+      try {
+        const os = await tFetch(`https://${lang}.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(q)}&limit=3&namespace=0&format=json&origin=*`, 5000).then(r => r.json());
+        const titles = os?.[1];
+        if (!titles?.length) continue;
+        // pageimages für Hauptbilder
+        const piUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(titles.join('|'))}&prop=pageimages&piprop=original|thumbnail&pithumbsize=800&format=json&origin=*`;
+        const pi = await tFetch(piUrl, 6000).then(r => r.json());
+        if (pi.query?.pages) {
+          Object.values(pi.query.pages).forEach(p => {
+            if (p.original?.source) add(p.original.source, 10);
+            if (p.thumbnail?.source) add(p.thumbnail.source, 9);
+          });
+        }
+        // Zusätzlich: Bilder vom ersten Treffer-Artikel
+        const mainTitle = titles[0];
+        const imgsUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(mainTitle)}&prop=images&imlimit=25&format=json&origin=*`;
+        const imgs = await tFetch(imgsUrl, 6000).then(r => r.json());
+        const page = Object.values(imgs.query?.pages || {})[0];
+        if (!page?.images) break;
+        const candidates = page.images
+          .filter(im => !BAD_IMG.test(im.title))
+          .filter(im => /\.(jpe?g|png|webp)$/i.test(im.title))
+          .slice(0, 15);
+        if (!candidates.length) break;
+        const info = await tFetch(`https://${lang}.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(candidates.map(x => x.title).join('|'))}&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=800&format=json&origin=*`, 6000).then(r => r.json());
+        Object.values(info.query?.pages || {}).forEach(p => {
+          if (BAD_IMG.test(p.title || '')) return;
+          const ii = p.imageinfo?.[0];
+          if (!ii || !/^image\/(jpeg|png|webp)/i.test(ii.mime || '')) return;
+          if (ii.width && ii.width < 500) return;
+          if (ii.width && ii.height) {
+            const r = ii.width / ii.height;
+            if (r < 0.55 || r > 2.5) return;
+          }
+          add(ii.thumburl || ii.url, 6);
+        });
+        break; // Erste erfolgreiche Sprache reicht
+      } catch(e) {}
+    }
+  })();
+
+  // Beide Quellen parallel; allSettled hängt nie
+  await Promise.allSettled([commonsP, wikiP]);
+
+  return [...found.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 9)
+    .map(([url]) => url);
+}
+
+function resetSearchBtn() {
+  const btn = document.getElementById('search-btn');
+  if (btn) { btn.disabled = false; btn.textContent = '🔍 Karte & Bilder'; }
+  const ld = document.getElementById('img-loading');
+  if (ld) ld.style.display = 'none';
+}
+
+async function searchDest() {
+  const q = document.getElementById('add-dest').value.trim();
+  if (!q) return toast('Bitte Reiseziel eingeben');
+
+  const btn = document.getElementById('search-btn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Lädt…';
+  document.getElementById('dest-result').style.display = 'block';
+  document.getElementById('img-loading').style.display = 'block';
+  document.getElementById('img-grid-modal').innerHTML = '';
+  document.getElementById('no-imgs').style.display = 'none';
+  S.foundImgs = []; S.selImgs.clear();
+
+  const safetyId = setTimeout(() => {
+    resetSearchBtn();
+    checkAddForm();
+    toast('Suche abgelaufen – du kannst trotzdem speichern.');
+  }, 18000);
+
+  try {
+    const [geoRes, imgRes] = await Promise.allSettled([
+      geocodePlace(q),
+      loadDestinationImages(q)
+    ]);
+
+    const geo = geoRes.status === 'fulfilled' ? geoRes.value : null;
+    if (geo) {
+      S.geocode = geo;
+      setTimeout(() => {
+        if (S.pMap) { S.pMap.remove(); S.pMap = null; }
+        S.pMap = L.map('preview-map').setView([geo.lat, geo.lng], 9);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(S.pMap);
+        L.marker([geo.lat, geo.lng]).addTo(S.pMap).bindPopup(q).openPopup();
+      }, 80);
+    } else {
+      document.getElementById('preview-map').innerHTML =
+        '<p style="padding:14px;color:var(--text-light);font-size:.85rem">Karte nicht verfügbar – Vorschlag trotzdem speicherbar.</p>';
+    }
+
+    S.foundImgs = (imgRes.status === 'fulfilled' && Array.isArray(imgRes.value)) ? imgRes.value : [];
+    if (S.foundImgs.length) {
+      document.getElementById('img-grid-modal').innerHTML = S.foundImgs.map((u,i) =>
+        `<img class="img-thumb" src="${esc(u)}" onclick="toggleImg(${i})" id="im${i}" alt="" loading="lazy" onerror="this.style.display='none'">`
+      ).join('');
+      // Erstes Bild automatisch selektieren
+      S.selImgs.add(0);
+      setTimeout(() => document.getElementById('im0')?.classList.add('selected'), 50);
+    } else {
+      document.getElementById('no-imgs').style.display = 'block';
+    }
+  } catch(e) {
+    toast('Suche fehlgeschlagen – du kannst trotzdem speichern.');
+  } finally {
+    clearTimeout(safetyId);
+    resetSearchBtn();
+    checkAddForm();
+  }
+}
+
+// Auto-Suche mit Debounce, sobald der Nutzer aufhört zu tippen
+let _autoSearchT;
+function scheduleAutoSearch() {
+  clearTimeout(_autoSearchT);
+  const q = document.getElementById('add-dest').value.trim();
+  if (q.length < 3) return;
+  _autoSearchT = setTimeout(() => {
+    const btn = document.getElementById('search-btn');
+    if (btn && !btn.disabled) searchDest();
+  }, 1200);
+}
+
+function toggleImg(i) {
+  const el = document.getElementById('im'+i);
+  if (!el) return;
+  if (S.selImgs.has(i)) { S.selImgs.delete(i); el.classList.remove('selected'); }
+  else { S.selImgs.add(i); el.classList.add('selected'); }
+}
+
+async function saveSuggestion() {
+  const name    = document.getElementById('add-dest').value.trim();
+  const addedBy = document.getElementById('add-name').value.trim();
+  const desc    = document.getElementById('add-desc').value.trim();
+  const period  = document.getElementById('add-period').value.trim();
+  const budget  = document.getElementById('add-budget').value.trim();
+  if (!name)    return toast('Bitte Reiseziel eingeben');
+  if (!addedBy) return toast('Bitte deinen Namen eingeben');
+
+  // Name merken
+  localStorage.setItem('fvp_name', addedBy);
+
+  let imgs = [...S.selImgs].map(i=>S.foundImgs[i]).filter(Boolean);
+
+  // SAFETY NET: Falls keine Bilder ausgewählt, im Hintergrund schnell suchen
+  if (!imgs.length) {
+    document.getElementById('save-btn').textContent = '🔍 Suche Bild…';
+    document.getElementById('save-btn').disabled = true;
+    try {
+      const found = await Promise.race([
+        loadDestinationImages(name),
+        new Promise(res => setTimeout(() => res([]), 10000))
+      ]);
+      if (Array.isArray(found) && found.length) imgs = [found[0]];
+    } catch(e) {}
+  }
+
+  const sug = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+    name, addedBy, desc, period, budget,
+    imgs,
+    lat: S.geocode?.lat,
+    lng: S.geocode?.lng
+  };
+
+  document.getElementById('save-btn').disabled = true;
+  document.getElementById('save-btn').textContent = 'Speichert…';
+  try {
+    S.data.suggestions.push(sug);
+    await pushData();
+    closeAddModal();
+    render();
+    toast('✅ Vorschlag gespeichert!');
+  } catch(e) {
+    S.data.suggestions.pop();
+    toast('Fehler: '+e.message);
+  }
+  document.getElementById('save-btn').disabled = false;
+  document.getElementById('save-btn').textContent = '💾 Speichern';
+}
+
+// ============================
+// DETAIL MODAL
+// ============================
+function openDetail(id) {
+  const s = S.data.suggestions.find(x=>x.id===id);
+  if (!s) return;
+  document.getElementById('detail-title').textContent = s.name;
+  const sc = computeScore(id);
+  const unit = S.data.votingMode === 'top3' ? (sc===1?'Punkt':'Punkte') : (sc===1?'Stimme':'Stimmen');
+  const chips = [];
+  if (s.period) chips.push(`📅 ${esc(s.period)}`);
+  if (s.budget) chips.push(`💶 ${esc(s.budget)}`);
+  const chipHTML = chips.length ? `<div class="card-chips" style="margin-bottom:14px">${chips.map(c=>`<span class="chip">${c}</span>`).join('')}</div>` : '';
+
+  document.getElementById('detail-body').innerHTML = `
+    ${chipHTML}
+    ${s.desc ? `<p style="color:var(--text-light);margin-bottom:16px;font-style:italic">"${esc(s.desc)}"</p>` : ''}
+    ${s.imgs?.length ? `<div style="display:flex;gap:8px;overflow-x:auto;margin-bottom:16px;padding-bottom:4px">${s.imgs.map(u=>`<img src="${esc(u)}" style="height:180px;border-radius:8px;object-fit:cover;flex-shrink:0" alt="${esc(s.name)}" loading="lazy">`).join('')}</div>` : ''}
+    <div id="detail-map" style="margin-bottom:16px"></div>
+    <div style="color:var(--text-light);font-size:.87rem">Vorgeschlagen von <strong>${esc(s.addedBy)}</strong>${S.data.status!=='collecting'?' · '+sc+' '+unit:''}</div>
+  `;
+  document.getElementById('detail-modal').style.display = 'flex';
+  setTimeout(() => {
+    if (S.dMap) { S.dMap.remove(); S.dMap = null; }
+    if (s.lat && s.lng) {
+      S.dMap = L.map('detail-map').setView([s.lat, s.lng], 9);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'© OpenStreetMap' }).addTo(S.dMap);
+      L.marker([s.lat, s.lng]).addTo(S.dMap).bindPopup(esc(s.name)).openPopup();
+    } else {
+      document.getElementById('detail-map').style.display = 'none';
+    }
+  }, 80);
+}
+
+function closeDetail() {
+  document.getElementById('detail-modal').style.display = 'none';
+  if (S.dMap) { S.dMap.remove(); S.dMap = null; }
+}
+
+// ============================
+// VOTING
+// ============================
+function onVoterNameChange() {
+  const n = document.getElementById('voter-name').value.trim();
+  if (n) localStorage.setItem('fvp_name', n);
+  renderVoting();
+}
+
+async function castVote(sid) {
+  if (S.data.status !== 'voting') return;
+  const name = document.getElementById('voter-name').value.trim();
+  if (!name) return toast('Bitte zuerst deinen Namen eingeben');
+  localStorage.setItem('fvp_name', name);
+
+  S.data.votes = S.data.votes.filter(v => (v.name||'').toLowerCase() !== name.toLowerCase());
+  S.data.votes.push({ name, sid, ts: new Date().toISOString() });
+  try {
+    await pushData();
+    renderVoting();
+    renderResults();
+    const dest = S.data.suggestions.find(s=>s.id===sid);
+    toast(`✅ Für "${dest?.name}" abgestimmt!`);
+  } catch(e) { toast('Fehler: '+e.message); }
+}
+
+async function castTop3(sid, medal) {
+  if (S.data.status !== 'voting') return;
+  const name = document.getElementById('voter-name').value.trim();
+  if (!name) return toast('Bitte zuerst deinen Namen eingeben');
+  localStorage.setItem('fvp_name', name);
+
+  // Bestehenden Vote holen oder neu anlegen
+  let mv = myVote(name);
+  if (!mv) {
+    mv = { name, picks: {}, ts: new Date().toISOString() };
+    S.data.votes.push(mv);
+  }
+  if (!mv.picks) mv.picks = {};
+
+  // Wenn schon dieser Medaille zugewiesen → toggle off
+  if (mv.picks[medal] === sid) {
+    delete mv.picks[medal];
+  } else {
+    // Falls dieses sid woanders bereits liegt → dort entfernen
+    ['gold','silver','bronze'].forEach(m => { if (mv.picks[m] === sid) delete mv.picks[m]; });
+    mv.picks[medal] = sid;
+  }
+
+  // Leere Picks bereinigen
+  if (!mv.picks.gold && !mv.picks.silver && !mv.picks.bronze) {
+    S.data.votes = S.data.votes.filter(v => v !== mv);
+  }
+
+  try {
+    await pushData();
+    renderVoting();
+    renderResults();
+  } catch(e) { toast('Fehler: '+e.message); }
+}
+
+// ============================
+// ADMIN
+// ============================
+async function adminLogin() {
+  const pw = document.getElementById('admin-pw-input').value;
+  if (!pw) return toast('Passwort eingeben');
+  const h  = await sha256(pw);
+  if (h === S.data.adminHash) {
+    S.adminIn = true; renderAdmin(); renderResults();
+    toast('✅ Als Admin eingeloggt');
+  } else toast('❌ Falsches Passwort');
+}
+
+async function adminStart() {
+  if (!confirm('Abstimmung starten? Es können dann keine neuen Vorschläge mehr hinzugefügt werden.')) return;
+  S.data.status = 'voting'; await pushData(); render(); schedulePoll(); toast('🗳️ Abstimmung gestartet!');
+}
+async function adminEnd() {
+  if (!confirm('Abstimmung beenden und Ergebnisse für alle freigeben?')) return;
+  S.data.status = 'closed'; await pushData(); render(); schedulePoll();
+  launchConfetti();
+  toast('🏆 Abstimmung beendet!');
+}
+async function adminReset() {
+  if (!confirm('Wirklich alles zurücksetzen? Alle Vorschläge und Stimmen werden gelöscht!')) return;
+  S.data = { ...S.data, status:'collecting', suggestions:[], votes:[] };
+  await pushData(); render(); toast('🔄 Zurückgesetzt');
+}
+async function adminDel(id) {
+  if (!confirm('Vorschlag löschen?')) return;
+  S.data.suggestions = S.data.suggestions.filter(s=>s.id!==id);
+  // Stimmen bereinigen (single + top3)
+  S.data.votes = S.data.votes.filter(v => v.sid !== id);
+  S.data.votes.forEach(v => {
+    if (v.picks) ['gold','silver','bronze'].forEach(m => { if (v.picks[m] === id) delete v.picks[m]; });
+  });
+  S.data.votes = S.data.votes.filter(v => !v.picks || v.picks.gold || v.picks.silver || v.picks.bronze);
+  await pushData(); render(); toast('Vorschlag gelöscht');
+}
+async function adminBackfillImages() {
+  const missing = S.data.suggestions.filter(s => !s.imgs || !s.imgs.length);
+  if (!missing.length) return toast('Alle Vorschläge haben bereits Bilder');
+  if (!confirm(`Für ${missing.length} Vorschlag/Vorschläge Bilder im Hintergrund laden?`)) return;
+
+  toast(`🔍 Lade Bilder für ${missing.length} Ziel(e)…`);
+  let added = 0;
+  for (const s of missing) {
+    try {
+      const found = await Promise.race([
+        loadDestinationImages(s.name),
+        new Promise(res => setTimeout(() => res([]), 12000))
+      ]);
+      if (Array.isArray(found) && found.length) {
+        s.imgs = [found[0]];
+        added++;
+      }
+    } catch(e) {}
+  }
+  if (added) {
+    try { await pushData(); render(); toast(`✅ ${added} Bild(er) ergänzt`); }
+    catch(e) { toast('Speicherfehler: ' + e.message); }
+  } else {
+    toast('Keine passenden Bilder gefunden – bitte mit konkreteren Ortsnamen versuchen');
+  }
+}
+
+async function adminSetMode(mode) {
+  if (S.data.status !== 'collecting') {
+    toast('Modus kann nur während "Vorschläge sammeln" geändert werden');
+    renderAdmin();
+    return;
+  }
+  S.data.votingMode = mode;
+  S.data.votes = []; // Stimmen-Reset bei Moduswechsel
+  try {
+    await pushData();
+    render();
+    toast(mode === 'top3' ? '🥇 Top-3 Modus aktiv' : '🗳️ Einzelstimme aktiv');
+  } catch(e) { toast('Fehler: '+e.message); }
+}
+function copyCode() {
+  navigator.clipboard.writeText(document.getElementById('code-display').value)
+    .then(()=>toast('📋 Code kopiert!'));
+}
+function copyLink() {
+  navigator.clipboard.writeText(document.getElementById('link-display').value)
+    .then(()=>toast('🔗 Link kopiert!'));
+}
+
+// ============================
+// TABS
+// ============================
+function goTab(name) {
+  ['suggestions','voting','results','admin'].forEach(t=>{
+    document.getElementById('tab-'+t).style.display = t===name ? '' : 'none';
+    document.getElementById('t-'+t).classList.toggle('active', t===name);
+  });
+  if (name==='admin') renderAdmin();
+  // Beim Wechsel zur Voting-Karte sofort neu rendern (Name könnte geändert sein)
+  if (name==='voting') renderVoting();
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+
+// ============================
+// CONFETTI
+// ============================
+function launchConfetti() {
+  const emojis = ['🎉','🎊','✨','🏆','🌟','🥳'];
+  for (let i = 0; i < 40; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti';
+    el.textContent = emojis[Math.floor(Math.random()*emojis.length)];
+    el.style.left = Math.random()*100 + 'vw';
+    el.style.animationDuration = (2 + Math.random()*2) + 's';
+    el.style.animationDelay = (Math.random()*0.6) + 's';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 5000);
+  }
+}
+
+// ============================
+// HELPERS
+// ============================
+function show(id, visible) { document.getElementById(id).style.display = visible?'':'none'; }
+function reset(id) { const el=document.getElementById(id); if(el){el.innerHTML='';el.style.display='none';} }
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'); }
+
+let _toastT;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(_toastT);
+  _toastT = setTimeout(()=>el.classList.remove('show'), 3200);
+}
+</script>
+</body>
+</html>
